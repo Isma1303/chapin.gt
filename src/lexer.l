@@ -11,7 +11,11 @@
 #include <stdlib.h>
 #include <string.h>
 #include "ast.h"
+#include "codegen.h"
 #include "parser.tab.h"
+
+/* Posicion de cada token para que el parser conozca la linea inicial de cada sentencia. */
+#define YY_USER_ACTION yylloc.first_line = yylineno;
 %}
 
 %option noyywrap
@@ -27,12 +31,18 @@ ESPACIO     [ \t\r]+
 
 %%
 
-"//".*                       { /* comentario de una linea: se descarta */ }
-"/*"([^*]|\*+[^*/])*\*+"/"    { /* comentario multilinea: se descarta */ }
+"//".*                       { comentario_registrar(yylineno, yytext, 0); }
+"/*"([^*]|\*+[^*/])*\*+"/"    { comentario_registrar(yylineno, yytext, 1); }
 
 "va"        { return VA; }
 "pisto"     { return PISTO; }
 "quetzal"   { return QUETZAL; }
+"cuento"    { return CUENTO; }      /* texto */
+"chispa"    { return CHISPA; }      /* booleano */
+"de_ley"    { return DE_LEY; }      /* verdadero */
+"nel"       { return NEL; }         /* falso */
+"ademas"    { return AND; }         /* y logico */
+"o_bien"    { return OR; }          /* o logico */
 "aguas"     { return AGUAS; }
 "clavar"    { return CLAVAR; }
 "shute"     { return SHUTE; }
@@ -50,6 +60,8 @@ ESPACIO     [ \t\r]+
                 return CADENA;
             }
 
+"&&"        { return AND; }
+"||"        { return OR; }
 "<="        { return LE; }
 ">="        { return GE; }
 "=="        { return EQ; }

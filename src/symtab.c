@@ -28,10 +28,6 @@ Simbolo *tabla_buscar(const char *nombre) {
     return NULL;
 }
 
-static const char *nombre_tipo(TipoDato t) {
-    return t == TIPO_PISTO ? "pisto" : "quetzal";
-}
-
 void tabla_imprimir(void) {
     if (!tabla) {
         printf("(tabla vacia, no se declararon variables)\n");
@@ -40,7 +36,7 @@ void tabla_imprimir(void) {
     printf("%-20s %-10s %s\n", "Nombre", "Tipo", "Linea de declaracion");
     printf("%-20s %-10s %s\n", "------", "----", "---------------------");
     for (Simbolo *s = tabla; s; s = s->siguiente) {
-        printf("%-20s %-10s %d\n", s->nombre, nombre_tipo(s->tipo), s->linea_decl);
+        printf("%-20s %-10s %d\n", s->nombre, nombre_tipo_dato(s->tipo), s->linea_decl);
     }
 }
 

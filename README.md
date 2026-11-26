@@ -89,7 +89,7 @@ Esto genera:
 Al compilar `src/parser.y` verás un aviso de Bison:
 
 ```
-src/parser.y: conflicts: 10 reduce/reduce
+src/parser.y: conflicts: 12 reduce/reduce
 ```
 
 Esto es **esperado**: el propio contrato del lenguaje (sección 5, nota al pie) señala que la regla
@@ -150,10 +150,15 @@ Si el programa tiene errores, `chapin` falla (exit 1) y **no** se genera
 | `va pisto x;` | `entero x;` |
 | `va pisto x = e;` | `entero x;` + `x = e;` |
 | `va quetzal x;` | `decimal x;` |
+| `va cuento x;` | `texto x;` |
+| `va chispa x;` | `booleano x;` |
+| `de_ley` / `nel` | `verdadero` / `falso` |
+| `c1 ademas c2` (o `&&`) | `c1 && c2` |
+| `c1 o_bien c2` (o `\|\|`) | `c1 \|\| c2` |
 | `x = e;` | `x = e;` |
 | `shute(e);` | `imprimir(e);` |
 | `aguas "t";` | `imprimir("t");` |
-| `clavar(x);` | comentario `// clavar(x): no soportado en Nova` + aviso en `stderr` |
+| `clavar(x);` | no se emite (Nova no tiene entrada de datos); aviso en `stderr` |
 | `cabal (c) { B }` | `si c entonces` … `fin` |
 | `cabal (c) { B } sino { B2 }` | `si c entonces` … `sino` … `fin` |
 | `brega (c) { B }` | `mientras c hacer` … `fin` |
@@ -168,9 +173,16 @@ Detalles que impone la gramática de Nova:
 - **Nova no inicializa en la declaración** (`tipo id;` sin `= e`). Una
   declaración con inicializador (`va pisto x = 0;`) se separa en `entero x;`
   (izquierda) más `x = 0;` en su posición original.
-- **Nova no tiene entrada por teclado**: `clavar(x);` se omite dejando un
-  comentario en el `.nova` y un aviso en `stderr` (no cuenta como error).
+- **Nova no tiene entrada por teclado**: `clavar(x);` se omite del `.nova`
+  y se avisa en `stderr` (no cuenta como error).
+- **Comentarios**: se conservan en el `.nova` en su posición original; los
+  `/* ... */` se convierten a líneas `//` porque Nova no tiene comentario multilínea.
   `aguas "t";` (mensaje al usuario) se traduce a `imprimir("t");`.
+- **Tipos y operadores agregados siguiendo a Nova**: `cuento` (texto), `chispa`
+  (booleano), `de_ley`/`nel` (verdadero/falso) y `ademas`/`o_bien` (`&&`/`||`,
+  también aceptados como símbolos). En condiciones `ademas` liga más que
+  `o_bien`; no hay paréntesis para agrupar condiciones. Una variable `chispa`
+  sola sirve de condición: `cabal (activo) { ... }`.
 - Los paréntesis de Chapin no se conservan en el AST, así que la traducción
   reconstruye la precedencia envolviendo las subexpresiones compuestas.
 

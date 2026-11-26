@@ -1,0 +1,40 @@
+/* Prueba de los tipos agregados al seguir a Nova:
+   cuento (texto), chispa (booleano), de_ley / nel, ademas (&&) y o_bien (||). */
+
+va cuento nombre = "Wesley";
+va cuento saludo;
+va chispa activo = de_ley;
+va chispa bloqueado = nel;
+va pisto edad = 20;
+
+saludo = "Hola, ";
+shute(saludo + nombre);
+shute(activo);
+shute(bloqueado);
+shute("Activo: " + activo);
+
+cabal (activo) {
+    shute("El usuario esta activo");
+}
+
+cabal (edad >= 18 ademas activo) {
+    shute("Mayor de edad y activo");
+} sino {
+    shute("No cumple");
+}
+
+cabal (edad < 18 o_bien bloqueado) {
+    shute("Acceso denegado");
+} sino {
+    shute("Acceso permitido");
+}
+
+cabal (edad > 10 && edad < 30 || bloqueado) {
+    shute("Rango valido");
+}
+
+brega (activo ademas edad < 23) {
+    edad = edad + 1;
+    bloqueado = de_ley;
+}
+shute(edad);

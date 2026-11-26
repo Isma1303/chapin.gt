@@ -51,6 +51,15 @@ int main(int argc, char **argv) {
     }
     printf("Archivo 'nova.nov' generado correctamente.\n");
 
+    printf("\n=== Traduccion a C ===\n\n");
+    if (traducir_a_c(raiz_ast, "salida.c") != 0) {
+        perror("No se pudo generar salida.c");
+        liberar_ast(raiz_ast);
+        tabla_liberar();
+        return 1;
+    }
+    printf("Archivo 'salida.c' generado correctamente.\n");
+
     liberar_ast(raiz_ast);
     tabla_liberar();
     return 0;

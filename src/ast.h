@@ -23,10 +23,14 @@ typedef enum {
     NODO_ID,
     NODO_ENTERO,
     NODO_REAL,
-    NODO_CADENA
+    NODO_CADENA,
+    NODO_BOOL
 } TipoNodo;
 
-typedef enum { TIPO_PISTO, TIPO_QUETZAL } TipoDato;
+typedef enum { TIPO_PISTO, TIPO_QUETZAL, TIPO_CUENTO, TIPO_CHISPA } TipoDato;
+
+/* Nombre del tipo en Chapin ("pisto", "quetzal", "cuento", "chispa") */
+const char *nombre_tipo_dato(TipoDato t);
 
 typedef struct NodoAST {
     TipoNodo tipo;
@@ -79,6 +83,7 @@ NodoAST *crear_id(int linea, char *nombre);
 NodoAST *crear_entero(int linea, int valor);
 NodoAST *crear_real(int linea, double valor);
 NodoAST *crear_cadena(int linea, char *valor);
+NodoAST *crear_booleano(int linea, int valor);   /* de_ley = 1, nel = 0 */
 
 void imprimir_ast(NodoAST *nodo, int nivel);
 void liberar_ast(NodoAST *nodo);

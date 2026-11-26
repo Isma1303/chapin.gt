@@ -12,9 +12,18 @@
  */
 
 /*
+ * Registra un comentario del fuente (lo llama el lexer). `multilinea` indica
+ * un bloque slash-asterisco; `linea` es la linea del ultimo caracter del token.
+ */
+void comentario_registrar(int linea, const char *texto, int multilinea);
+
+/*
  * Traduce el AST `raiz` a codigo Nova y lo escribe en `ruta`.
  * Devuelve 0 si el archivo se escribio correctamente, -1 si no se pudo abrir.
  */
 int traducir_a_nova(NodoAST *raiz, const char *ruta);
+
+/* Traduce el AST a un programa C (ruta). 0 si ok, -1 si falla. */
+int traducir_a_c(NodoAST *raiz, const char *ruta);
 
 #endif

@@ -131,12 +131,24 @@ NodoAST *crear_cadena(int linea, char *valor) {
     return n;
 }
 
+NodoAST *crear_booleano(int linea, int valor) {
+    NodoAST *n = nodo_base(NODO_BOOL, linea);
+    n->val_entero = valor;
+    return n;
+}
+
 static void sangria(int nivel) {
     for (int i = 0; i < nivel; i++) printf("  ");
 }
 
-static const char *nombre_tipo_dato(TipoDato t) {
-    return t == TIPO_PISTO ? "pisto" : "quetzal";
+const char *nombre_tipo_dato(TipoDato t) {
+    switch (t) {
+        case TIPO_PISTO:   return "pisto";
+        case TIPO_QUETZAL: return "quetzal";
+        case TIPO_CUENTO:  return "cuento";
+        case TIPO_CHISPA:  return "chispa";
+    }
+    return "?";
 }
 
 void imprimir_ast(NodoAST *nodo, int nivel) {
@@ -214,6 +226,9 @@ void imprimir_ast(NodoAST *nodo, int nivel) {
             break;
         case NODO_REAL:
             printf("Real %g [linea %d]\n", nodo->val_real, nodo->linea);
+            break;
+        case NODO_BOOL:
+            printf("Booleano %s [linea %d]\n", nodo->val_entero ? "de_ley" : "nel", nodo->linea);
             break;
         case NODO_CADENA:
             printf("Cadena \"%s\" [linea %d]\n", nodo->val_cadena, nodo->linea);

@@ -38,7 +38,7 @@ static void error_semantico(int linea, const char *fmt, ...) {
     NodoAST *nodo;
 }
 
-%token VA PISTO QUETZAL AGUAS CLAVAR SHUTE BREGA CABAL SINO
+%token VA PISTO QUETZAL CUENTO CHISPA DE_LEY NEL AND OR AGUAS CLAVAR SHUTE BREGA CABAL SINO
 %token ASSIGN PLUS MINUS TIMES DIVIDE
 %token LT GT LE GE EQ NE
 %token LPAREN RPAREN LBRACE RBRACE SEMI COMMA
@@ -52,12 +52,15 @@ static void error_semantico(int linea, const char *fmt, ...) {
 %type <ival> tipo
 
 /* Precedencia de menor a mayor (misma tabla del contrato del lenguaje) */
+%left OR
+%left AND
 %nonassoc LT GT LE GE EQ NE
 %left PLUS MINUS
 %left TIMES DIVIDE
 %right UMINUS
 
 %error-verbose
+%locations
 
 %%
 
@@ -81,18 +84,20 @@ stmt:
 tipo:
       PISTO   { $$ = TIPO_PISTO; }
     | QUETZAL { $$ = TIPO_QUETZAL; }
+    | CUENTO  { $$ = TIPO_CUENTO; }
+    | CHISPA  { $$ = TIPO_CHISPA; }
     ;
 
 decl_stmt:
       VA tipo ID SEMI {
           if (!tabla_declarar($3, (TipoDato) $2, yylineno))
               error_semantico(yylineno, "la variable '%s' ya habia sido declarada", $3);
-          $$ = crear_decl(yylineno, (TipoDato) $2, $3, NULL);
+          $$ = crear_decl(@1.first_line, (TipoDato) $2, $3, NULL);
       }
     | VA tipo ID ASSIGN expr SEMI {
           if (!tabla_declarar($3, (TipoDato) $2, yylineno))
               error_semantico(yylineno, "la variable '%s' ya habia sido declarada", $3);
-          $$ = crear_decl(yylineno, (TipoDato) $2, $3, $5);
+          $$ = crear_decl(@1.first_line, (TipoDato) $2, $3, $5);
       }
     ;
 
@@ -100,36 +105,36 @@ asig_stmt:
       ID ASSIGN expr SEMI {
           if (!tabla_buscar($1))
               error_semantico(yylineno, "la variable '%s' no ha sido declarada", $1);
-          $$ = crear_asignacion(yylineno, $1, $3);
+          $$ = crear_asignacion(@1.first_line, $1, $3);
       }
     ;
 
 io_stmt:
       AGUAS CADENA SEMI {
-          $$ = crear_aguas(yylineno, $2);
+          $$ = crear_aguas(@1.first_line, $2);
       }
     | CLAVAR LPAREN ID RPAREN SEMI {
           if (!tabla_buscar($3))
               error_semantico(yylineno, "la variable '%s' no ha sido declarada", $3);
-          $$ = crear_clavar(yylineno, $3);
+          $$ = crear_clavar(@1.first_line, $3);
       }
     | SHUTE LPAREN expr RPAREN SEMI {
-          $$ = crear_shute(yylineno, $3);
+          $$ = crear_shute(@1.first_line, $3);
       }
     ;
 
 if_stmt:
       CABAL LPAREN cond RPAREN bloque {
-          $$ = crear_if(yylineno, $3, $5, NULL);
+          $$ = crear_if(@1.first_line, $3, $5, NULL);
       }
     | CABAL LPAREN cond RPAREN bloque SINO bloque {
-          $$ = crear_if(yylineno, $3, $5, $7);
+          $$ = crear_if(@1.first_line, $3, $5, $7);
       }
     ;
 
 while_stmt:
       BREGA LPAREN cond RPAREN bloque {
-          $$ = crear_while(yylineno, $3, $5);
+          $$ = crear_while(@1.first_line, $3, $5);
       }
     ;
 
@@ -138,7 +143,10 @@ bloque:
     ;
 
 cond:
-      expr LT expr { $$ = crear_op_relacional(yylineno, "<",  $1, $3); }
+      cond AND cond { $$ = crear_op_relacional(yylineno, "&&", $1, $3); }
+    | cond OR cond  { $$ = crear_op_relacional(yylineno, "||", $1, $3); }
+    | expr          { $$ = $1; }  /* condicion booleana: variable chispa o literal */
+    | expr LT expr { $$ = crear_op_relacional(yylineno, "<",  $1, $3); }
     | expr GT expr { $$ = crear_op_relacional(yylineno, ">",  $1, $3); }
     | expr LE expr { $$ = crear_op_relacional(yylineno, "<=", $1, $3); }
     | expr GE expr { $$ = crear_op_relacional(yylineno, ">=", $1, $3); }
@@ -179,6 +187,8 @@ factor:
     | ENTERO { $$ = crear_entero(yylineno, $1); }
     | REAL   { $$ = crear_real(yylineno, $1); }
     | CADENA { $$ = crear_cadena(yylineno, $1); }
+    | DE_LEY { $$ = crear_booleano(yylineno, 1); }
+    | NEL    { $$ = crear_booleano(yylineno, 0); }
     | MINUS factor %prec UMINUS { $$ = crear_negacion(yylineno, $2); }
     ;
 

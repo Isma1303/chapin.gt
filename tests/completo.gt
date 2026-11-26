@@ -1,0 +1,175 @@
+/* ============================================================
+   Prueba completa del lenguaje Chapin (.gt) -> Nova
+   Cubre TODAS las construcciones que acepta la gramatica.
+
+   Equivalencias con otros lenguajes:
+     va pisto / va quetzal   -> int / float (declaraciones)
+     cabal (c) { }           -> if
+     cabal ... sino { }      -> else
+     brega (c) { }           -> while
+     shute(e);               -> print
+     aguas "t";              -> print de mensaje al usuario
+     clavar(x);              -> input (leer variable)
+
+   Chapin NO tiene: for, else-if, &&, ||, !, funciones, arreglos.
+   Esos casos se simulan abajo con brega y cabal anidados.
+   ============================================================ */
+
+// ---------- 1. Comentarios ----------
+// comentario de una linea
+/* comentario
+   de varias
+   lineas */
+
+// ---------- 2. Declaraciones ----------
+va pisto entero1;                 // sin inicializar
+va pisto entero2 = 10;            // con inicializador
+va quetzal real1;                 // decimal sin inicializar
+va quetzal real2 = 3.14;          // decimal con inicializador
+va pisto _guion_bajo = 1;         // identificador con _
+va pisto var123 = 123;            // identificador con digitos
+
+// ---------- 3. Asignaciones y expresiones ----------
+entero1 = 5;
+real1 = 2.50;
+entero1 = entero1 + entero2;      // suma
+entero1 = entero1 - 1;            // resta
+entero1 = entero1 * 2;            // multiplicacion
+entero1 = entero1 / 3;            // division
+entero1 = -entero2;               // negacion unaria
+entero1 = 2 + 3 * 4;              // precedencia: * antes que +
+entero1 = (2 + 3) * 4;            // parentesis
+entero1 = (entero2 - 1) * (entero2 + 1);
+real2 = (real1 + 1.5) / (real2 - 0.5) * 2.0;
+entero1 = - (entero2 + 1);        // negacion de una expresion
+
+// ---------- 4. Salida: shute y aguas ----------
+shute(42);                        // entero
+shute(3.14);                      // real
+shute(entero1);                   // variable
+shute(entero1 + entero2 * 2);     // expresion
+shute("Hola Chapin");             // cadena
+shute("Valor: " + entero1);       // concatenacion cadena a la izquierda
+shute(entero1 + " es el valor");  // concatenacion cadena a la derecha
+aguas "Mensaje para el usuario";  // aguas
+
+// ---------- 5. Entrada: clavar ----------
+aguas "Ingrese un numero:";
+clavar(entero2);                  // Nova no lo soporta: queda comentario
+
+// ---------- 6. Condicionales: cabal (if) ----------
+// 6.1 todos los operadores relacionales, cada uno con cabal simple
+cabal (entero1 < entero2)  { shute("menor"); }
+cabal (entero1 > entero2)  { shute("mayor"); }
+cabal (entero1 <= entero2) { shute("menor o igual"); }
+cabal (entero1 >= entero2) { shute("mayor o igual"); }
+cabal (entero1 == entero2) { shute("igual"); }
+cabal (entero1 != entero2) { shute("distinto"); }
+
+// 6.2 cabal con sino (if / else)
+cabal (entero1 > 0) {
+    shute("positivo");
+} sino {
+    shute("cero o negativo");
+}
+
+// 6.3 else-if simulado: cabal anidado dentro de sino
+cabal (entero1 < 0) {
+    shute("negativo");
+} sino {
+    cabal (entero1 == 0) {
+        shute("cero");
+    } sino {
+        shute("positivo");
+    }
+}
+
+// 6.4 "AND" simulado: cabal dentro de cabal
+cabal (entero1 > 0) {
+    cabal (entero1 < 100) {
+        shute("entre 1 y 99");
+    }
+}
+
+// 6.5 "OR" simulado: dos cabal consecutivos
+cabal (entero1 < 0)   { shute("fuera de rango"); }
+cabal (entero1 > 100) { shute("fuera de rango"); }
+
+// 6.6 condicion con expresiones a ambos lados
+cabal (entero1 + 1 > entero2 * 2) {
+    shute("expresiones en la condicion");
+}
+
+// 6.7 bloque vacio
+cabal (entero1 == 0) { }
+
+// ---------- 7. Ciclos: brega (while) ----------
+// 7.1 while clasico
+va pisto contador = 0;
+brega (contador < 5) {
+    shute("contador: " + contador);
+    contador = contador + 1;
+}
+
+// 7.2 "for" simulado: for (i = 0; i < 3; i = i + 1)
+va pisto i = 0;
+brega (i < 3) {
+    shute(i);
+    i = i + 1;
+}
+
+// 7.3 "for" anidado: tabla de multiplicar
+va pisto fila = 1;
+brega (fila <= 3) {
+    va pisto col = 1;
+    brega (col <= 3) {
+        shute(fila * col);
+        col = col + 1;
+    }
+    fila = fila + 1;
+}
+
+// 7.4 cabal dentro de brega
+va pisto n = 0;
+brega (n < 10) {
+    cabal (n == 5) {
+        shute("mitad");
+    } sino {
+        shute(n);
+    }
+    n = n + 1;
+}
+
+// 7.5 brega dentro de cabal
+cabal (entero2 > 0) {
+    va pisto k = 0;
+    brega (k < entero2) {
+        k = k + 1;
+    }
+    shute("k final: " + k);
+}
+
+// ---------- 8. Declaracion en medio del codigo y dentro de bloques ----------
+va quetzal tarde = 1.5;           // se iza al inicio en Nova
+cabal (tarde > 1.0) {
+    va pisto dentro = 7;          // declaracion anidada
+    shute(dentro);
+}
+
+// ---------- 9. Programa tipico: suma 1..n y promedio ----------
+va pisto limite = 10;
+va pisto suma = 0;
+va pisto j = 1;
+va quetzal promedio = 0.0;
+
+brega (j <= limite) {
+    suma = suma + j;
+    j = j + 1;
+}
+promedio = suma / limite;
+
+cabal (promedio >= 5.0) {
+    shute("Promedio alto: " + promedio);
+} sino {
+    shute("Promedio bajo: " + promedio);
+}

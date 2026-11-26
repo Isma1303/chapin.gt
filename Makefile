@@ -35,6 +35,16 @@ test: $(BIN)
 	@echo "== Programa valido (tests/valido.gt) =="
 	./$(BIN) tests/valido.gt
 	@echo
+	@echo "== Traduccion a C (tests/downloads.gt) =="
+	./$(BIN) tests/downloads.gt > /dev/null
+	$(CC) -o build/salida salida.c
+	echo 1 | ./build/salida
+	@echo
+	@echo "== Tipos cuento/chispa y operadores logicos (tests/booleanos.gt) =="
+	./$(BIN) tests/booleanos.gt > /dev/null
+	$(CC) -o build/salida salida.c
+	./build/salida
+	@echo
 	@echo "== Programa invalido (tests/invalido.gt) =="
 	-./$(BIN) tests/invalido.gt
 
