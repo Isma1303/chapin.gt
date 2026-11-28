@@ -14,13 +14,15 @@
  *
  * Constructos sin equivalente directo en Nova:
  *   - `aguas "texto";`  -> `imprimir("texto");`
- *   - `clavar(x);`      -> no se emite; solo aviso en stderr,
- *                          porque Nova no tiene lectura por teclado.
+ *   - `clavar(x);`      -> `Lee(x);`
+ *   - `cabal (c) {..}`  -> `Si (c) Primero .. fin`; `sino cabal` -> `Entonces (c) Primero`
+ *   - `brega (c) {..}`  -> `mientras (c) Primero .. fin`
  */
 #define _POSIX_C_SOURCE 200809L
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <ctype.h>
 #include "codegen.h"
 
 static const char *tipo_nova(TipoDato t) {
@@ -46,7 +48,15 @@ typedef struct { int linea; char *texto; int multilinea; } Comentario;
 static Comentario *comentarios = NULL;
 static int num_comentarios = 0, cap_comentarios = 0, sig_comentario = 0;
 
+/* Encabezados autogenerados por otras herramientas (p. ej. "Codigo Andante
+ * generado por ...") no forman parte del programa y no se trasladan. */
+static int es_banner_generado(const char *t) {
+    return strstr(t, "generado por") || strstr(t, "Traduccion automatica") ||
+           strstr(t, "Traducci\xc3\xb3n autom\xc3\xa1tica");
+}
+
 void comentario_registrar(int linea, const char *texto, int multilinea) {
+    if (es_banner_generado(texto)) return;
     if (num_comentarios == cap_comentarios) {
         cap_comentarios = cap_comentarios ? cap_comentarios * 2 : 16;
         comentarios = realloc(comentarios, cap_comentarios * sizeof *comentarios);
@@ -76,16 +86,14 @@ static void emitir_comentarios(FILE *f, int nivel, int linea) {
         Comentario *c = &comentarios[sig_comentario++];
         char *txt = c->texto;
         if (c->multilinea) {
-            size_t len = strlen(txt);
-            txt += 2;                    /* quita slash-asterisco inicial */
-            len -= 4;                    /* y asterisco-slash final */
-            const char *ini = txt;
-            for (size_t i = 0; i <= len; i++) {
-                if (i == len || txt[i] == '\n') {
-                    emitir_linea_comentario(f, nivel, ini, (txt + i) - ini);
-                    ini = txt + i + 1;
-                }
-            }
+            /* Un solo `//` al inicio y uno al final; los saltos internos se conservan. */
+            const char *ini = txt + 2;                 /* quita slash-asterisco inicial */
+            size_t n = strlen(txt) - 4;                /* y asterisco-slash final */
+            while (n && isspace((unsigned char) *ini)) { ini++; n--; }
+            while (n && isspace((unsigned char) ini[n - 1])) n--;
+            if (n == 0) continue;
+            emitir_indent(f, nivel);
+            fprintf(f, "// %.*s //\n", (int) n, ini);
         } else {
             emitir_linea_comentario(f, nivel, txt, strlen(txt));
         }
@@ -203,10 +211,69 @@ static void emitir_expr(NodoAST *nodo, FILE *f) {
 
 /* ---------- Pasada 2: emitir sentencias ---------- */
 
+static void emitir_sentencias(NodoAST *nodo, FILE *f, int nivel);
+
+/* Grupo de una sentencia, para separar con linea en blanco al cambiar de grupo. */
+static int grupo_sentencia(NodoAST *n) {
+    switch (n->tipo) {
+        case NODO_DECL: case NODO_ASIGNACION: return 0;
+        case NODO_CLAVAR: return 1;
+        case NODO_SHUTE: case NODO_AGUAS: return 2;
+        case NODO_IF: case NODO_WHILE: return 3;
+        default: return -1;
+    }
+}
+static int grupo_previo = -1;
+
+/* Valor por defecto de Nova (0, 0.0, "", falso): su asignacion inicial sobra. */
+static int init_es_defecto(NodoAST *e) {
+    if (!e) return 1;
+    switch (e->tipo) {
+        case NODO_ENTERO: case NODO_BOOL: return e->val_entero == 0;
+        case NODO_REAL:   return e->val_real == 0.0;
+        case NODO_CADENA: return e->val_cadena && e->val_cadena[0] == '\0';
+        default: return 0;
+    }
+}
+
+/* Una declaracion solo emite sentencia si su inicializador no es el defecto. */
+static int emite_sentencia(NodoAST *n) {
+    return !(n->tipo == NODO_DECL && init_es_defecto(n->expr));
+}
+
+/*
+ * Nova: `Si (c) Primero ... Entonces (c2) Primero ... sino Primero ... fin`.
+ * Un sino cuyo cuerpo es solo otro `cabal` se encadena como `Entonces`, con un
+ * unico `fin` al final (lo escribe quien llama).
+ */
+static void emitir_if(NodoAST *n, FILE *f, int nivel, int encadenado) {
+    emitir_indent(f, nivel);
+    fputs(encadenado ? "Entonces (" : "Si (", f);
+    emitir_expr(n->condicion, f);
+    fputs(") Primero\n", f);
+    emitir_sentencias(n->cuerpo, f, nivel + 1);
+    NodoAST *s = n->cuerpo_sino;
+    if (!s) return;
+    if (s->tipo == NODO_BLOQUE && s->num_hijos == 1 && s->hijos[0]->tipo == NODO_IF) {
+        emitir_if(s->hijos[0], f, nivel, 1);
+    } else {
+        emitir_indent(f, nivel);
+        fputs("sino Primero\n", f);
+        emitir_sentencias(s, f, nivel + 1);
+    }
+}
+
 static void emitir_sentencias(NodoAST *nodo, FILE *f, int nivel) {
     if (!nodo) return;
-    if (nodo->tipo != NODO_PROGRAMA && nodo->tipo != NODO_BLOQUE)
+    if (nodo->tipo != NODO_PROGRAMA && nodo->tipo != NODO_BLOQUE) {
+        if (!emite_sentencia(nodo)) return;
+        if (nivel == 0) {
+            int g = grupo_sentencia(nodo);
+            if (grupo_previo >= 0 && (g != grupo_previo || g == 3)) fputc('\n', f);
+            grupo_previo = g;
+        }
         emitir_comentarios(f, nivel, nodo->linea);
+    }
     switch (nodo->tipo) {
         case NODO_PROGRAMA:
         case NODO_BLOQUE:
@@ -215,7 +282,7 @@ static void emitir_sentencias(NodoAST *nodo, FILE *f, int nivel) {
             break;
         case NODO_DECL:
             /* La declaracion ya se izo; aqui solo va la inicializacion. */
-            if (nodo->expr) {
+            if (nodo->expr && !init_es_defecto(nodo->expr)) {
                 emitir_indent(f, nivel);
                 fprintf(f, "%s = ", nodo->nombre);
                 emitir_expr(nodo->expr, f);
@@ -235,10 +302,8 @@ static void emitir_sentencias(NodoAST *nodo, FILE *f, int nivel) {
             fputs(");\n", f);
             break;
         case NODO_CLAVAR:
-            /* Nova no tiene entrada de datos: no se emite nada. */
-            fprintf(stderr,
-                    "Aviso: 'clavar(%s)' (linea %d) no tiene equivalente en Nova; se omitio.\n",
-                    nodo->nombre, nodo->linea);
+            emitir_indent(f, nivel);
+            fprintf(f, "Lee(%s);\n", nodo->nombre);
             break;
         case NODO_SHUTE:
             emitir_indent(f, nivel);
@@ -247,24 +312,15 @@ static void emitir_sentencias(NodoAST *nodo, FILE *f, int nivel) {
             fputs(");\n", f);
             break;
         case NODO_IF:
-            emitir_indent(f, nivel);
-            fputs("si ", f);
-            emitir_expr(nodo->condicion, f);
-            fputs(" entonces\n", f);
-            emitir_sentencias(nodo->cuerpo, f, nivel + 1);
-            if (nodo->cuerpo_sino) {
-                emitir_indent(f, nivel);
-                fputs("sino\n", f);
-                emitir_sentencias(nodo->cuerpo_sino, f, nivel + 1);
-            }
+            emitir_if(nodo, f, nivel, 0);
             emitir_indent(f, nivel);
             fputs("fin\n", f);
             break;
         case NODO_WHILE:
             emitir_indent(f, nivel);
-            fputs("mientras ", f);
+            fputs("mientras (", f);
             emitir_expr(nodo->condicion, f);
-            fputs(" hacer\n", f);
+            fputs(") Primero\n", f);
             emitir_sentencias(nodo->cuerpo, f, nivel + 1);
             emitir_indent(f, nivel);
             fputs("fin\n", f);
@@ -280,8 +336,13 @@ int traducir_a_nova(NodoAST *raiz, const char *ruta) {
 
     /* Comentarios de cabecera (antes de la primera sentencia). */
     sig_comentario = 0;
-    if (raiz && raiz->num_hijos > 0)
-        emitir_comentarios(f, 0, raiz->hijos[0]->linea);
+    grupo_previo = -1;
+    if (raiz) {
+        int primera = 0; /* linea de la primera sentencia que no es solo declaracion */
+        for (int i = 0; i < raiz->num_hijos && !primera; i++)
+            if (emite_sentencia(raiz->hijos[i])) primera = raiz->hijos[i]->linea;
+        if (primera) emitir_comentarios(f, 0, primera);
+    }
 
     /* 1. Declaraciones izadas al inicio del programa Nova. */
     recolectar_decls(raiz, f);
@@ -291,6 +352,7 @@ int traducir_a_nova(NodoAST *raiz, const char *ruta) {
 
     /* 2. Sentencias en su orden original. */
     emitir_sentencias(raiz, f, 0);
+    if (sig_comentario < num_comentarios && grupo_previo >= 0) fputc('\n', f);
     emitir_comentarios(f, 0, 0); /* comentarios finales */
 
     if (fclose(f) != 0) return -1;

@@ -20,6 +20,24 @@ extern int yylineno;
 
 NodoAST *raiz_ast = NULL;
 
+/* Tipo de una declaracion generica `va x = expr;` segun la expresion inicial. */
+static TipoDato inferir_tipo(NodoAST *n) {
+    if (!n) return TIPO_PISTO;
+    switch (n->tipo) {
+        case NODO_CADENA:  case NODO_CONCAT: return TIPO_CUENTO;
+        case NODO_REAL:    return TIPO_QUETZAL;
+        case NODO_BOOL:    case NODO_OP_RELACIONAL: return TIPO_CHISPA;
+        case NODO_ID: { Simbolo *s = tabla_buscar(n->nombre); return s ? s->tipo : TIPO_PISTO; }
+        case NODO_NEGACION: return inferir_tipo(n->expr);
+        case NODO_OP_BINARIA: {
+            TipoDato a = inferir_tipo(n->izq), b = inferir_tipo(n->der);
+            if (a == TIPO_CUENTO || b == TIPO_CUENTO) return TIPO_CUENTO;
+            return (a == TIPO_QUETZAL || b == TIPO_QUETZAL) ? TIPO_QUETZAL : a;
+        }
+        default: return TIPO_PISTO;
+    }
+}
+
 static void error_semantico(int linea, const char *fmt, ...) {
     va_list args;
     fprintf(stderr, "Error semantico en linea %d: ", linea);
@@ -48,7 +66,7 @@ static void error_semantico(int linea, const char *fmt, ...) {
 %token <dval> REAL
 
 %type <nodo> programa lista_stmt stmt decl_stmt asig_stmt io_stmt
-%type <nodo> if_stmt while_stmt bloque cond expr termino factor
+%type <nodo> if_stmt else_part while_stmt bloque cond expr termino factor
 %type <ival> tipo
 
 /* Precedencia de menor a mayor (misma tabla del contrato del lenguaje) */
@@ -79,6 +97,11 @@ stmt:
     | io_stmt
     | if_stmt
     | while_stmt
+    | error SEMI {
+          /* Recuperacion: descarta hasta el ';' y sigue traduciendo el resto. */
+          yyerrok;
+          $$ = crear_lista(NODO_BLOQUE, @1.first_line);
+      }
     ;
 
 tipo:
@@ -99,6 +122,13 @@ decl_stmt:
               error_semantico(yylineno, "la variable '%s' ya habia sido declarada", $3);
           $$ = crear_decl(@1.first_line, (TipoDato) $2, $3, $5);
       }
+
+    | VA ID ASSIGN expr SEMI {
+          TipoDato t = inferir_tipo($4);
+          if (!tabla_declarar($2, t, yylineno))
+              error_semantico(yylineno, "la variable '%s' ya habia sido declarada", $2);
+          $$ = crear_decl(@1.first_line, t, $2, $4);
+      }
     ;
 
 asig_stmt:
@@ -112,6 +142,12 @@ asig_stmt:
 io_stmt:
       AGUAS CADENA SEMI {
           $$ = crear_aguas(@1.first_line, $2);
+      }
+    | AGUAS LPAREN ID RPAREN SEMI {
+          /* Entrada de datos segun la tabla de lenguajes: aguas(x) lee x. */
+          if (!tabla_buscar($3))
+              error_semantico(yylineno, "la variable '%s' no ha sido declarada", $3);
+          $$ = crear_clavar(@1.first_line, $3);
       }
     | CLAVAR LPAREN ID RPAREN SEMI {
           if (!tabla_buscar($3))
@@ -127,8 +163,21 @@ if_stmt:
       CABAL LPAREN cond RPAREN bloque {
           $$ = crear_if(@1.first_line, $3, $5, NULL);
       }
-    | CABAL LPAREN cond RPAREN bloque SINO bloque {
-          $$ = crear_if(@1.first_line, $3, $5, $7);
+    | CABAL LPAREN cond RPAREN bloque else_part {
+          $$ = crear_if(@1.first_line, $3, $5, $6);
+      }
+    ;
+
+/* sino { ... }  |  sino (cond) { ... } [else_part]  (el else-if se anida) */
+else_part:
+      SINO bloque { $$ = $2; }
+    | SINO LPAREN cond RPAREN bloque {
+          $$ = crear_lista(NODO_BLOQUE, @1.first_line);
+          agregar_hijo($$, crear_if(@1.first_line, $3, $5, NULL));
+      }
+    | SINO LPAREN cond RPAREN bloque else_part {
+          $$ = crear_lista(NODO_BLOQUE, @1.first_line);
+          agregar_hijo($$, crear_if(@1.first_line, $3, $5, $6));
       }
     ;
 

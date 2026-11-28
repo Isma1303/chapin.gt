@@ -25,16 +25,19 @@ int main(int argc, char **argv) {
     fclose(yyin);
 
     int total_errores = errores_lexicos + errores_sintacticos + errores_semanticos;
-    if (total_errores > 0) {
-        fprintf(stderr, "\nCompilacion fallida: %d error(es) lexico(s), "
-                        "%d error(es) sintactico(s), %d error(es) semantico(s).\n",
+    if (total_errores > 0)
+        fprintf(stderr, "\nSe encontraron errores: %d lexico(s), "
+                        "%d sintactico(s), %d semantico(s). "
+                        "Se traduce igualmente lo que se pudo reconocer.\n",
                 errores_lexicos, errores_sintacticos, errores_semanticos);
-        liberar_ast(raiz_ast);
+
+    if (!raiz_ast) {
+        fprintf(stderr, "No hay nada que traducir.\n");
         tabla_liberar();
         return 1;
     }
 
-    printf("Programa aceptado: %s\n\n", argv[1]);
+    printf("%s: %s\n\n", total_errores ? "Programa con errores" : "Programa aceptado", argv[1]);
 
     printf("=== Arbol de sintaxis abstracta (AST) ===\n\n");
     imprimir_ast(raiz_ast, 0);
@@ -62,5 +65,5 @@ int main(int argc, char **argv) {
 
     liberar_ast(raiz_ast);
     tabla_liberar();
-    return 0;
+    return total_errores > 0 ? 1 : 0;
 }

@@ -148,7 +148,8 @@ Si el programa tiene errores, `chapin` falla (exit 1) y **no** se genera
 | Chapin | Nova |
 |---|---|
 | `va pisto x;` | `entero x;` |
-| `va pisto x = e;` | `entero x;` + `x = e;` |
+| `va pisto x = e;` | `entero x;` + `x = e;` (se omite si `e` es el valor por defecto: `0`, `0.0`, `""`, `nel`) |
+| `va x = e;` (genérica) | declara `x` con el tipo inferido de `e` + `x = e;` |
 | `va quetzal x;` | `decimal x;` |
 | `va cuento x;` | `texto x;` |
 | `va chispa x;` | `booleano x;` |
@@ -158,10 +159,11 @@ Si el programa tiene errores, `chapin` falla (exit 1) y **no** se genera
 | `x = e;` | `x = e;` |
 | `shute(e);` | `imprimir(e);` |
 | `aguas "t";` | `imprimir("t");` |
-| `clavar(x);` | no se emite (Nova no tiene entrada de datos); aviso en `stderr` |
-| `cabal (c) { B }` | `si c entonces` … `fin` |
-| `cabal (c) { B } sino { B2 }` | `si c entonces` … `sino` … `fin` |
-| `brega (c) { B }` | `mientras c hacer` … `fin` |
+| `aguas(x);` / `clavar(x);` | `Lee(x);` |
+| `cabal (c) { B }` | `Si (c) Primero` … `fin` |
+| `cabal (c) { B } sino { B2 }` | `Si (c) Primero` … `sino Primero` … `fin` |
+| `cabal (c) { B } sino (c2) { B2 } sino { B3 }` | `Si (c) Primero` … `Entonces (c2) Primero` … `sino Primero` … `fin` |
+| `brega (c) { B }` | `mientras (c) Primero` … `fin` |
 | `+ - * /`, `< > <= >= == !=`, `"texto"` | idénticos |
 
 Detalles que impone la gramática de Nova:
@@ -173,10 +175,12 @@ Detalles que impone la gramática de Nova:
 - **Nova no inicializa en la declaración** (`tipo id;` sin `= e`). Una
   declaración con inicializador (`va pisto x = 0;`) se separa en `entero x;`
   (izquierda) más `x = 0;` en su posición original.
-- **Nova no tiene entrada por teclado**: `clavar(x);` se omite del `.nova`
-  y se avisa en `stderr` (no cuenta como error).
+- **Entrada de datos**: `aguas(x);` (y su alias `clavar(x);`) se traduce a `Lee(x);`.
 - **Comentarios**: se conservan en el `.nova` en su posición original; los
-  `/* ... */` se convierten a líneas `//` porque Nova no tiene comentario multilínea.
+  `/* ... */` se convierten a un solo bloque `// línea 1 ⏎ línea 2 //` (un `//` al inicio y uno al final, saltos internos intactos) porque Nova no tiene comentario multilínea.
+  Los comentarios previos a la primera sentencia se suben al inicio, y los
+  encabezados autogenerados por otras herramientas («generado por…», «Traducción
+  automática…») se descartan.
   `aguas "t";` (mensaje al usuario) se traduce a `imprimir("t");`.
 - **Tipos y operadores agregados siguiendo a Nova**: `cuento` (texto), `chispa`
   (booleano), `de_ley`/`nel` (verdadero/falso) y `ademas`/`o_bien` (`&&`/`||`,
